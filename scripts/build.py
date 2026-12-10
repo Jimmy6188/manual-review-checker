@@ -80,9 +80,39 @@ SRC_COLS = [
 ]
 SRC_FILL = {'必改': 'FDE8E6', '建议': 'FDF3E0', '待确认': 'F1F2F4'}
 
+# 语言质量（L7，译文验收版）：不进主清单、不占三级统计，单列工作表供编辑回改
+LQ_COLS = [
+    ('序号', 6, 'id', False),
+    ('章节', 22, 'ch', True),
+    ('类型', 11, 'lqType', False),
+    ('译文位置', 18, 'loc', True),
+    ('译文摘录', 40, 'quote', True),
+    ('源文原文', 36, 'srcQuote', True),
+    ('建议改法', 36, 'fix', True),
+]
+LQ_TYPES = ('直译腔', '语法错', '搭配不当', '标点格式')
+LQ_FILL = {'直译腔': 'FDF3E0', '语法错': 'FDE8E6', '搭配不当': 'FDF3E0', '标点格式': 'EAF0F8'}
+
 
 def is_trans(data):
     return data.get('meta', {}).get('reviewMode') == 'translation'
+
+
+def read_version():
+    """读技能目录 VERSION，返回 (版本号, 发布日期)。读不到时返回空串，不阻断出件。"""
+    p = os.path.join(os.path.dirname(HERE), 'VERSION')
+    ver = date = ''
+    try:
+        with io.open(p, encoding='utf-8') as f:
+            for i, line in enumerate(f):
+                if i == 0:
+                    parts = line.strip().split()
+                    ver = parts[-1] if parts else ''
+                if line.startswith('build-date:'):
+                    date = line.split(':', 1)[1].strip()
+    except Exception:
+        pass
+    return ver, date
 
 
 def text_width(s):
@@ -153,6 +183,52 @@ def build_src_sheet(wb, data):
             c.alignment = Alignment(vertical='top', wrap_text=wrap,
                                     horizontal='center' if key in ('id', 'act') else 'left')
         fill = SRC_FILL.get(it.get('act', ''))
+        if fill:
+            ws.cell(row=r, column=3).fill = PatternFill('solid', fgColor=fill)
+        ws.row_dimensions[r].height = est_height(vals, widths)
+        r += 1
+
+    ws.freeze_panes = 'A3'
+    ws.auto_filter.ref = 'A2:%s%d' % (get_column_letter(n), r - 1)
+    ws.page_setup.orientation = 'landscape'
+    ws.page_setup.fitToWidth = 1
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    return ws
+
+
+def build_lq_sheet(wb, data):
+    """语言质量（L7）单独一页：不进主清单、不占三级统计，给编辑逐条回改用。"""
+    lq = data.get('languageQuality') or []
+    if not lq:
+        return None
+    ws = wb.create_sheet('语言质量')
+    n = len(LQ_COLS)
+    ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=n)
+    t = ws.cell(row=1, column=1,
+                value='语言质量（L7，不占三级统计、不进主清单；给建议改法，未改动原文）')
+    t.font = Font(name=FONT_NAME, size=12, bold=True)
+    t.alignment = Alignment(vertical='center')
+    ws.row_dimensions[1].height = 26
+
+    for i, (name, width, _, _) in enumerate(LQ_COLS, start=1):
+        c = ws.cell(row=2, column=i, value=name)
+        c.fill, c.font, c.border = HEAD_FILL, HEAD_FONT, BORDER
+        c.alignment = Alignment(horizontal='center', vertical='center')
+        ws.column_dimensions[get_column_letter(i)].width = width
+    ws.row_dimensions[2].height = 22
+
+    widths = [w for _, w, _, _ in LQ_COLS]
+    r = 3
+    for i, it in enumerate(lq, start=1):
+        vals = []
+        for _, _, key, _ in LQ_COLS:
+            vals.append(i if key == 'id' else it.get(key, ''))
+        for j, (v, (_, _, key, wrap)) in enumerate(zip(vals, LQ_COLS), start=1):
+            c = ws.cell(row=r, column=j, value=v)
+            c.font, c.border = BODY_FONT, BORDER
+            c.alignment = Alignment(vertical='top', wrap_text=wrap,
+                                    horizontal='center' if key in ('id', 'lqType') else 'left')
+        fill = LQ_FILL.get(it.get('lqType', ''))
         if fill:
             ws.cell(row=r, column=3).fill = PatternFill('solid', fgColor=fill)
         ws.row_dimensions[r].height = est_height(vals, widths)
@@ -304,6 +380,30 @@ def build_xlsx(data, path):
                 row = line(row, x.get('item', ''),
                            '依据：%s｜批准：%s' % (x.get('basis', '—'), x.get('approvedBy', '—')))
 
+        row += 1
+        row = head(row, num_head('语言质量汇总（L7，不占三级统计、不进主清单）'))
+        lq = data.get('languageQuality') or []
+        if lq:
+            bytype, bych = {}, {}
+            for x in lq:
+                bytype[x.get('lqType', '未分类')] = bytype.get(x.get('lqType', '未分类'), 0) + 1
+                bych[x.get('ch', '未标注')] = bych.get(x.get('ch', '未标注'), 0) + 1
+            row = line(row, '合计 %d 条' % len(lq),
+                       '　'.join('%s %d' % (k, bytype[k]) for k in LQ_TYPES if k in bytype)
+                       + ('' if set(bytype) <= set(LQ_TYPES)
+                          else '　未分类 %d' % sum(v for k, v in bytype.items() if k not in LQ_TYPES)))
+            for k, v in sorted(bych.items(), key=lambda t: -t[1]):
+                sub = {}
+                for x in lq:
+                    if x.get('ch', '未标注') == k:
+                        t = x.get('lqType', '未分类')
+                        sub[t] = sub.get(t, 0) + 1
+                row = line(row, k, '%d 条（%s）' % (
+                    v, '／'.join('%s %d' % (t, n) for t, n in sorted(sub.items(), key=lambda z: -z[1]))))
+            row = line(row, '明细', '逐条见「语言质量」工作表；语言问题若导致歧义或误操作，应升入 L3 进主清单。')
+        else:
+            row = line(row, '无', '未检出语言质量问题，或本次未逐条记录。')
+
     row += 1
     row = head(row, num_head('最需优先处理的 3 个问题'))
     for i, c in enumerate(data.get('top3', []), start=1):
@@ -349,6 +449,8 @@ def build_xlsx(data, path):
         row = line(row, '%s　%s' % (a.get('no', ''), a.get('crit', '')), '%s　%s' % (a.get('res', ''), a.get('note', '')))
 
     build_src_sheet(wb, data)
+    if trans:
+        build_lq_sheet(wb, data)
 
     try:
         wb.save(path)
@@ -386,6 +488,11 @@ def main():
 
     meta = data.get('meta', {})
     trans = is_trans(data)
+    # 技能版本自动注入（供报告页脚追溯），data.json 不用填；已手填的不覆盖
+    ver, vdate = read_version()
+    if ver and not meta.get('skillVersion'):
+        meta['skillVersion'] = ver
+        meta['skillDate'] = vdate
     warn_evidence(data.get('items', []))
     if meta.get('stage') not in ('final', 'interim'):
         print('警告：meta.stage=%r 不合法（应为 final 或 interim），已按"中途版"处理。' % meta.get('stage'))
@@ -421,10 +528,20 @@ def main():
             print('警告：meta.unitPolicy=%r 不合法（应为 verbatim 或 localize），已按 verbatim 处理。' % up)
         elif up == 'localize' and not meta.get('localizeItems'):
             print('提示：unitPolicy=localize，但 localizeItems 为空——全篇按换算口径判定，请确认客户已书面要求。')
+        lq = data.get('languageQuality') or []
+        bad = [x for x in lq if x.get('lqType') not in LQ_TYPES]
+        if bad:
+            print('警告：%d 条语言质量条目 lqType 不合法（应为 %s），已按原值显示。'
+                  % (len(bad), ' / '.join(LQ_TYPES)))
+        noq = [x for x in lq if not str(x.get('quote', '')).strip()]
+        if noq:
+            print('警告：%d 条语言质量条目缺少译文摘录（quote），编辑无法定位。' % len(noq))
     else:
         stray = [it for it in data.get('items', []) if it.get('sev') == '偏离']
         if stray:
             print('警告：%d 条 sev=偏离 但 reviewMode 不是 translation，“偏离”档仅在翻译版使用。' % len(stray))
+        if data.get('languageQuality'):
+            print('警告：单语版不应填 languageQuality（L7 仅译文验收版使用），报告中该节不显示。')
     outdir = args.outdir or os.path.dirname(os.path.abspath(args.data))
     os.makedirs(outdir, exist_ok=True)
     name = args.name or re.sub(r'\.(pdf|docx?|indd)$', '', os.path.basename(meta.get('file', '文档')), flags=re.I)
