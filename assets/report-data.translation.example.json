@@ -1,5 +1,5 @@
 {
- "_说明": "审校数据模板（译文验收版，reviewMode=translation）。与单语版的差别：①meta 必须给 sourceLang / targetLang / translationChain，可选 steMode、unitPolicy、localizeItems；②每条 items 增 srcLoc（源文位置）、srcQuote（源文原文，逐字）、rule（规则编号 L1–L8 / S1–S6）；③sev 多一档“偏离”，仅用于 STE 子集，不占三级统计。unitPolicy 默认 verbatim——译制版数值与单位须与中文源文逐字一致，不做本地化换算；确需换算才填 localize。个别例外项登记在 localizeItems（item/basis/approvedBy），清单外一律按不一致报。翻译版 fix 的规则与单语版相反：有源文作基准，必须给建议译法并标源文页码，数值类只写“改回源文 X”，不得给换算值。本文件为结构示例，数据均为占位，不得当作真实审校结论。",
+ "_说明": "审校数据模板（译文验收版，reviewMode=translation）。与单语版的差别：①meta 必须给 sourceLang / targetLang / translationChain，可选 steMode、unitPolicy、localizeItems；②每条 items 增 srcLoc（源文位置）、srcQuote（源文原文，逐字）、rule（规则编号 L1–L8 / S1–S6）；③sev 多一档“偏离”，仅用于 STE 子集，不占三级统计；④新增 languageQuality 数组承载 L7 语言质量（不进 items、不占三级统计、不参与 top3，报告只出类型×章节计数与每类 1 条典型例，全量明细进 Excel「语言质量」工作表）。unitPolicy 默认 verbatim——译制版数值与单位须与中文源文逐字一致，不做本地化换算；确需换算才填 localize。个别例外项登记在 localizeItems（item/basis/approvedBy），清单外一律按不一致报。翻译版 fix 的规则与单语版相反：有源文作基准，必须给建议译法并标源文页码，数值类只写“改回源文 X”，不得给换算值。languageQuality 的 lqType 取直译腔／语法错／搭配不当／标点格式；术语前后不一致归 L4，不记在此。本文件为结构示例，数据均为占位，不得当作真实审校结论。",
  "meta": {
   "title": "某某车型 使用说明书（英译版）· 审校问题清单",
   "file": "OM_EN_v1.0.pdf",
@@ -66,19 +66,6 @@
   },
   {
    "ch": "9. Maintenance",
-   "sev": "轻微",
-   "cat": "目标语语言质量",
-   "rule": "L7",
-   "loc": "第 104 页 / 9.9",
-   "quote": "The radiator fan switches on or off automatically according to the coolant temperature.",
-   "srcLoc": "第 101 页 / 9.9",
-   "srcQuote": "散热器风扇会根据散热器中冷却液的温度自动打开或关闭。",
-   "issue": "示例：本条仅示范 srcLoc / srcQuote 的填写方式，译文本身无实质问题。语言质量类问题按章汇总、不逐条进主清单，此条不应照抄。",
-   "fix": "无需改动（示例占位）。",
-   "flag": ""
-  },
-  {
-   "ch": "9. Maintenance",
    "sev": "中等",
    "cat": "术语与用语一致性",
    "rule": "L4",
@@ -116,6 +103,40 @@
    "issue": "示例：该句 31 词，超出程序性句 20 词上限（S1）。",
    "fix": "拆为两句：Park the vehicle on level ground. Apply the parking brake fully, then start the engine.",
    "flag": ""
+  }
+ ],
+ "languageQuality": [
+  {
+   "ch": "5. Instruments and Controls",
+   "lqType": "直译腔",
+   "loc": "第 41 页 / 5.15",
+   "quote": "With regard to the fuel gauge, please note the following.",
+   "srcQuote": "关于燃油表，请注意以下事项。",
+   "fix": "The fuel gauge works as follows."
+  },
+  {
+   "ch": "9. Maintenance",
+   "lqType": "语法错",
+   "loc": "第 103 页 / 9.8",
+   "quote": "If have question, contact your dealer.",
+   "srcQuote": "如有疑问，请联系经销商。",
+   "fix": "If you have any questions, contact your dealer."
+  },
+  {
+   "ch": "9. Maintenance",
+   "lqType": "搭配不当",
+   "loc": "第 104 页 / 9.9",
+   "quote": "fast charge the battery",
+   "srcQuote": "对蓄电池进行快速充电。",
+   "fix": "charge the battery with a fast charger"
+  },
+  {
+   "ch": "11. Technical Specifications",
+   "lqType": "标点格式",
+   "loc": "第 129 页 / 11.2",
+   "quote": "Coolant capacity: 1.2 L，see 9.5.",
+   "srcQuote": "冷却液容量：1.2 L，见 9.5。",
+   "fix": "Coolant capacity: 1.2 L, see 9.5."
   }
  ],
  "top3": [
@@ -216,6 +237,12 @@
    "crit": "数值与单位按 verbatim 口径核对，未给出换算值",
    "res": "达标",
    "note": "示例：单边项均要求改回源文值并标源文页码。"
+  },
+  {
+   "no": "10",
+   "crit": "语言质量按四分类落 languageQuality，未混进 items、未占三级统计",
+   "res": "达标",
+   "note": "示例：术语前后不一致归 L4，未在 L7 重复计入。"
   }
  ]
 }
