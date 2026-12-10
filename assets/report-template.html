@@ -34,6 +34,11 @@ header.top .sub{color:var(--ink3);font-size:13px}
 .kpi .l{font-size:12px;color:var(--ink3);margin-top:4px}
 .kpi.s1 .n{color:var(--s1)} .kpi.s2 .n{color:var(--s2)}
 .kpi.s3 .n{color:var(--s3)} .kpi.s4 .n{color:var(--s4)} .kpi.s5 .n{color:var(--s5)}
+.ai-note{display:flex;align-items:center;gap:10px;margin:0 0 18px;padding:13px 18px;
+  background:#fff8e6;border:1px solid #efd9a8;border-left:5px solid #b7791f;border-radius:8px;
+  color:#8a5300;font-size:14px;font-weight:700;letter-spacing:.02em;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact}
+.ai-note::before{content:"";flex:0 0 8px;height:8px;border-radius:50%;background:#b7791f}
 .toolbar{position:sticky;top:0;z-index:20;background:rgba(246,247,249,.94);backdrop-filter:blur(8px);
   border-bottom:1px solid var(--line);padding:10px 0;margin-bottom:20px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .toolbar .lbl{font-size:12px;color:var(--ink3);margin-right:2px}
@@ -113,6 +118,8 @@ footer{color:var(--ink3);font-size:12px;text-align:center;padding:24px 0 0}
 
 <div class="kpis" id="kpis"></div>
 
+<div class="ai-note">以下检查结果为 AI 生成，请仔细甄别。</div>
+
 <div class="toolbar">
   <span class="lbl">严重程度</span>
   <button class="btn on" data-sev="all">全部</button>
@@ -138,6 +145,7 @@ footer{color:var(--ink3);font-size:12px;text-align:center;padding:24px 0 0}
     <h3 class="sec">二、出现频率最高的类型</h3>
     <p style="margin:0 0 8px;font-size:13.5px" id="topCatLine">—</p>
     <div class="note" id="stageNote"></div>
+    <div id="lqBlock" style="display:none"></div>
     <div id="steBlock" style="display:none"></div>
 
     <h3 class="sec">三、待补资料清单（等客户提供后即可消除）</h3>
@@ -176,7 +184,10 @@ footer{color:var(--ink3);font-size:12px;text-align:center;padding:24px 0 0}
   </div>
 </section>
 
-<footer>本报告仅列问题与修改建议，未改动原文件；具体数值请以登记的基准资料核对；无基准的条目标注"需人工确认"。</footer>
+<footer>
+  <div>本报告仅列问题与修改建议，未改动原文件；具体数值请以登记的基准资料核对；无基准的条目标注"需人工确认"。</div>
+  <div id="footVer" style="margin-top:6px;font-size:11.5px;opacity:.85"></div>
+</footer>
 </div>
 
 <script>
@@ -194,6 +205,12 @@ footer{color:var(--ink3);font-size:12px;text-align:center;padding:24px 0 0}
    srcIssues 可选：源文侧问题（改定稿用，不进三级统计）。每条 {loc 源文位置, act 处理（必改/建议/待确认）,
      quote 源文摘录, issue 问题与建议}；非空时自动出现第五节，meta.srcReview 写扫描依据一行。
    源文侧线索来源：scan.py --lang zh 的占位/空页/目录偏差/字数异常 + 对照中发现的源文笔误。
+   languageQuality 可选：语言质量（L7，仅译文验收版）。每条 {ch 章节, lqType 类型（直译腔/语法错/搭配不当/标点格式）,
+     loc 译文位置, quote 译文摘录, srcQuote 源文原文（可选）, fix 建议改法}。
+     不进 items、不占三级统计、不参与 top3；本页只出「类型×章节」计数与每类 1 条典型例，
+     全量明细进 Excel「语言质量」工作表。术语前后不一致归 L4，不记在此。
+   meta.skillVersion / meta.skillDate：由 build.py 从技能目录 VERSION 自动注入，data.json 不用填；
+     页脚据此印「审校工具 manual-review-checker vX.Y（日期）」，供事后追溯报告出自哪版技能。
 */
 const REPORT = /*BEGIN*/{
  "meta": {
@@ -272,6 +289,11 @@ if (IS_T) {
 metaRows.push(['基准资料', META.baseline], ['对照版本', META.compare]);
 document.getElementById('meta').innerHTML = metaRows
   .map(([k,v])=>`<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
+
+/* 页脚技能版本：由 build.py 从 VERSION 自动注入 meta.skillVersion / skillDate，data.json 不用填 */
+document.getElementById('footVer').textContent = META.skillVersion
+  ? `审校工具 manual-review-checker ${META.skillVersion}${META.skillDate ? `（${META.skillDate}）` : ''}`
+  : '';
 
 const cnt = {严重:0,中等:0,轻微:0,待补:0,偏离:0};
 ALL.forEach(o=>{ if(cnt[o.sev]!==undefined) cnt[o.sev]++; });
@@ -386,6 +408,51 @@ if (IS_T) {
          批准词词典<b>未做</b>校验——Part 2 词典版权归 ASD，需官方 Issue 8 或商业工具方可全量判定。
          仅当合同明确要求 STE 合规时，本档才升级为中等。</div>`
       : `<div class="ok">未检出 STE 子集偏离。</div>`);
+}
+
+const LQ = REPORT.languageQuality || [];
+if (IS_T && LQ.length){
+  const box = document.getElementById('lqBlock');
+  box.style.display = '';
+  const TYPES = ['直译腔','语法错','搭配不当','标点格式'];
+  const byType = {}, byCh = {};
+  LQ.forEach(o=>{
+    const t = o.lqType || '未分类', c = o.ch || '未标注';
+    byType[t] = (byType[t]||0) + 1;
+    byCh[c] = byCh[c] || {};
+    byCh[c][t] = (byCh[c][t]||0) + 1;
+  });
+  const typeLine = TYPES.filter(t=>byType[t]).map(t=>`<b>${esc(t)}</b> ${byType[t]} 条`).join('　＞　')
+    + (Object.keys(byType).some(t=>TYPES.indexOf(t)<0) ? '　（另有未分类条目）' : '');
+  const chRows = Object.entries(byCh)
+    .map(([c,m])=>[c, m, Object.values(m).reduce((a,b)=>a+b,0)])
+    .sort((a,b)=>b[2]-a[2])
+    .map(([c,m,n])=>`<tr><td>${esc(c)}</td>
+      <td>${Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([t,k])=>`${esc(t)} ${k}`).join('　')}</td>
+      <td style="text-align:right">${n}</td></tr>`).join('');
+  /* 典型例：每种类型各取 1 条，最多 5 条——不逐条列，全量明细在 Excel「语言质量」工作表 */
+  const seen = {}, samples = [];
+  LQ.forEach(o=>{
+    const t = o.lqType || '未分类';
+    if (!seen[t] && samples.length < 5){ seen[t] = 1; samples.push(o); }
+  });
+  box.innerHTML = `<h3 class="sec">语言质量（L7）汇总　<span style="font-weight:400;font-size:12.5px;color:#7b838c">
+      共 ${LQ.length} 条 · 轻微 · 不进主清单、不占三级统计</span></h3>
+    <p style="margin:0 0 10px;font-size:13.5px">${typeLine}</p>
+    <div class="tw"><table>
+      <thead><tr><th style="width:220px">章节</th><th>类型分布</th><th style="width:70px">条数</th></tr></thead>
+      <tbody>${chRows}</tbody></table></div>
+    <h3 class="sec" style="margin-top:20px">典型例（每类 1 条，全量明细见 Excel「语言质量」工作表）</h3>
+    <div class="tw"><table>
+      <thead><tr><th style="width:78px">类型</th><th style="width:118px">译文位置</th>
+      <th style="width:220px">译文摘录</th><th>建议改法</th></tr></thead>
+      <tbody>${samples.map(o=>`<tr>
+        <td><span class="cat">${esc(o.lqType||'未分类')}</span></td>
+        <td class="loc">${esc(o.loc||'')}</td>
+        <td class="quote">${esc(o.quote||'')}</td>
+        <td class="fix">${esc(o.fix||'')}</td></tr>`).join('')}</tbody></table></div>
+    <div class="note">本表只给建议改法，未改动原文。术语前后不一致不在此列——归 L4，由术语漂移检测机械检出。
+    语言问题若导致歧义或误操作，应升入 L3 按中等／严重报，并进主清单。</div>`;
 }
 
 const pending = ALL.filter(o=>o.sev==='待补');
