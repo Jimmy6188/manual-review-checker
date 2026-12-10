@@ -1,20 +1,19 @@
-manual-review-checker  v1.8
-build-date: 2026-11-12
-source: 用户级技能正本（含 11-04 P1/P2/P3 修复、11-05 四轮改动、11-12 译文验收/术语漂移/逻辑台账/源文侧清单/语种解限）
-supersedes: manual-review-checker v1.7 (2026-11-12)
+manual-review-checker  v1.10
+build-date: 2026-12-04
+source: 用户级技能正本（v1.8 + 12-04 L7 语言质量四分类与独立通道）
+supersedes: manual-review-checker v1.8 (2026-11-12)
 
-主要变更（相对 v1.7）:
-- 【分发】新增 CHANGELOG.md（使用者视角的变更记录，按版本列「你能感知到什么」）；
-  INSTALL-FOR-AGENT.md 第 6 步改为两段式（安装结果 + 更新内容），要求升级场景必须向用户
-  转述本次更新，并给出汇报模板与写法约束（用使用者语言、不写 commit、最多 5 条）
-- 【纠错】安装校验清单补 scripts/termdrift.py：此前写「6 个脚本齐全」，实际 7 个，会漏检
-- 【文档】升级验收判据第 5 条「中文单语版」改为「单语版」——v1.7 已解除语种限制
-
-历史版本（v1.0–v1.7）的变更见 CHANGELOG.md。
+主要变更（相对 v1.8）:
+- 【新】L7 语言质量四分类（直译腔／语法错／搭配不当／标点格式）落地，判定细则独立成册
+  references/language-quality.md（翻译腔 7 条对照表、语法搭配 5 类高频错、技术语体要点）
+- 【新】数据新增 languageQuality[]；Excel 多「语言质量」工作表，报告第二节多「语言质量汇总」块
+  （只出类型×章节计数 + 每类 1 条典型例，不逐条刷屏）
+- 【改】「L7 不进主清单」从文字要求变成结构保证：L7 不再混在 items 里，不占三级统计与序号
+- 【改】术语前后不一致不记 L7，归 L4，消除同一缺陷双记与定级打架
 
 升级验收判据:
 1. 技能目录下只有一个 name: manual-review-checker 的 SKILL.md
-2. scripts/ 下 7 个 .py 齐全；assets/ 下 6 个文件、references/ 下 3 个文件、根目录 CHANGELOG.md 齐全
+2. scripts/ 下 7 个 .py 齐全；assets/ 下 6 个文件、references/ 下 4 个文件、根目录 CHANGELOG.md 与 更新说明_v<版本>.txt 齐全
 3. python scripts/check_env.py 返回 0
 4. 新开对话第 0 步先问「单语版还是译文验收版」；译文版再问「中文是翻译稿还是英文是翻译稿」；
    随后出设计属性台账初稿
@@ -23,28 +22,34 @@ supersedes: manual-review-checker v1.7 (2026-11-12)
 7. termdrift.py 在真实双语文档上 R1 标题可对齐率 > 90%，R3 能生成可填写的清单
 8. 报告页：任一严重程度按钮或章节下拉切换后，列表顶部回到筛选条下方（不回顶即为未达标）
 9. 译文版 data.json 含 srcIssues 时，报告出现第五节、Excel 多出「源文侧问题」工作表；不含时整节隐藏
-10. 安装方向用户汇报了本次更新要点（含「操作习惯会变」的那条），并指向 CHANGELOG.md
+10. 译文版 data.json 含 languageQuality 时，Excel 多出「语言质量」工作表、汇总页多一节、
+    报告第二节出现「语言质量汇总」块；不含时整块隐藏；单语版填了该数组只出警告、不出内容
+11. 安装方向用户**原样粘贴**了 `更新说明_v<版本>.txt` 正文（未改写、未缩写、未只挑几条），并指向 CHANGELOG.md
+12. 报告页脚印出「审校工具 manual-review-checker vX.Y（日期）」；第 0 步先自检版本，
+    工作目录出现 `.mrc-last-version` 后，同版本再跑不再重复提示
 
 sha256 前 16 位（校验除 VERSION 外的全部文件）:
-  .gitignore                                   3c546bed4ca4d0eb
-  CHANGELOG.md                                 1cbd9d75542ea2ad
-  INSTALL-FOR-AGENT.md                         1e7d637f71d0856a
-  README.md                                    16fb1a43e6210d42
-  SKILL.md                                     11f8f078f761ebdb
-  assets/design-attributes.example.json        bb8b412ddb935b6f
-  assets/do-not-translate.json                 9167560174111757
-  assets/report-data.example.json              2aeacac7966fee61
-  assets/report-data.translation.example.json  4490b5fdeba4e83a
-  assets/report-template.html                  dab0ebe74090aa37
-  assets/terms.json                            a304ff5a985c8919
-  references/checklist-translation.md          7c04fc4e4813bd58
-  references/checklist.md                      0e7db1296f156fac
-  references/defect-patterns.md                be16d0c749104a03
-  scripts/_common.py                           409ed88a502cf9b8
-  scripts/build.py                             5dd6ada7bb82cc2d
-  scripts/check_env.py                         7dcf6d64828b6b96
-  scripts/render.py                            84b87bf532f9ae72
-  scripts/scan.py                              4181b77eacbad1e7
-  scripts/termdrift.py                         b8a0c28e67d7cdf1
-  scripts/validate.py                          d891808af26c5418
-  安装与使用说明.md                                   1019f03d1fb5ead3
+  .gitignore                               3c546bed4ca4d0eb
+  CHANGELOG.md                             ca5a5463e59e6362
+  INSTALL-FOR-AGENT.md                     68806df50068bdbb
+  README.md                                ac43e6326d6193da
+  SKILL.md                                 0f0a23309e037102
+  assets/design-attributes.example.json    bb8b412ddb935b6f
+  assets/do-not-translate.json             9167560174111757
+  assets/report-data.example.json          2aeacac7966fee61
+  assets/report-data.translation.example.json af999e3c33bd922e
+  assets/report-template.html              01a23703e76fcc36
+  assets/terms.json                        a304ff5a985c8919
+  references/checklist-translation.md      0bb88b9991c0c75a
+  references/checklist.md                  0e7db1296f156fac
+  references/defect-patterns.md            be16d0c749104a03
+  references/language-quality.md           5ede00ea671390fa
+  scripts/_common.py                       409ed88a502cf9b8
+  scripts/build.py                         73a0be6631984d2b
+  scripts/check_env.py                     7dcf6d64828b6b96
+  scripts/render.py                        84b87bf532f9ae72
+  scripts/scan.py                          4181b77eacbad1e7
+  scripts/termdrift.py                     b8a0c28e67d7cdf1
+  scripts/validate.py                      d891808af26c5418
+  安装与使用说明.md                               28f8003e1916e9eb
+  更新说明_v1.9.txt                            9f1c9e30d38c10dc
