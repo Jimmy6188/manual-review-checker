@@ -71,6 +71,7 @@ INSTALL-FOR-AGENT.md            安装指令（供 AI 助手执行）
 安装与使用说明.md                人读的安装与使用说明
 references/checklist.md         十类检查项
 references/checklist-translation.md  译文验收版附加清单（L1–L8 + STE 子集）
+references/language-quality.md  L7 语言质量判定细则（翻译腔 / 语法搭配 / 四分类）
 references/defect-patterns.md   九类高频病灶 + 判别要点
 scripts/scan.py                 机器扫描（`--lang en` 启用译文版附加扫描）
 scripts/render.py               页面渲染（目视复核用）
