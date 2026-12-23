@@ -26,7 +26,7 @@ except ImportError:  # 兼容旧版
     import fitz as pymupdf
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _common import load_pages
+from _common import load_pages, open_pages_doc, spread_note
 
 PUNCT = str.maketrans({
     '，': ',', '。': '.', '：': ':', '；': ';', '！': '!', '？': '?',
@@ -45,11 +45,16 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('data')
     ap.add_argument('pdf')
+    ap.add_argument('--spread', choices=['auto', 'on', 'off'], default='auto',
+                    help='跨页版式处理：auto 自动判定（默认）/ on 强制拆页 / off 不拆')
     args = ap.parse_args()
 
     with io.open(args.data, encoding='utf-8') as f:
         data = json.load(f)
-    doc = pymupdf.open(args.pdf)
+    doc, docinfo = open_pages_doc(args.pdf, spread=args.spread)
+    note = spread_note(docinfo)
+    if note:
+        print(note)
     raw = '\n'.join(load_pages(doc))
     normalized = norm(raw)
 

@@ -1,19 +1,18 @@
-manual-review-checker  v1.10
-build-date: 2026-12-04
-source: 用户级技能正本（v1.8 + 12-04 L7 语言质量四分类与独立通道）
-supersedes: manual-review-checker v1.8 (2026-11-12)
+manual-review-checker  v1.12
+build-date: 2026-12-23
+source: 用户级技能正本（v1.11 + 12-23 跨页自动拆页、tables.py 表格核对线索、目录偏差近距定位）
+supersedes: manual-review-checker v1.11 (2026-12-21)
 
-主要变更（相对 v1.8）:
-- 【新】L7 语言质量四分类（直译腔／语法错／搭配不当／标点格式）落地，判定细则独立成册
-  references/language-quality.md（翻译腔 7 条对照表、语法搭配 5 类高频错、技术语体要点）
-- 【新】数据新增 languageQuality[]；Excel 多「语言质量」工作表，报告第二节多「语言质量汇总」块
-  （只出类型×章节计数 + 每类 1 条典型例，不逐条刷屏）
-- 【改】「L7 不进主清单」从文字要求变成结构保证：L7 不再混在 items 里，不占三级统计与序号
-- 【改】术语前后不一致不记 L7，归 L4，消除同一缺陷双记与定级打架
+主要变更（相对 v1.11）:
+- 【新】跨页版式（页宽/页高 >= 2.0，每 PDF 页含 2 个印刷页）自动按左右半页拆开再分析，
+  scan.py / render.py / validate.py / tables.py / termdrift.py 同步；--spread auto|on|off 可覆盖
+- 【新】scripts/tables.py：find_tables() 逐格取值，输出空单元格 / 占位单元格 / 表格清单线索
+- 【改】check_toc 由书签页向两侧由近及远找标题，避免标题提前出现在部件图时误报目录偏差
+- 【改】scan.py 输出新增 spread、pages_pdf_source 字段，摘要打印跨页处理提示
 
 升级验收判据:
 1. 技能目录下只有一个 name: manual-review-checker 的 SKILL.md
-2. scripts/ 下 7 个 .py 齐全；assets/ 下 6 个文件、references/ 下 4 个文件、根目录 CHANGELOG.md 与 更新说明_v<版本>.txt 齐全
+2. scripts/ 下 8 个 .py 齐全；assets/ 下 6 个文件、references/ 下 4 个文件、根目录 CHANGELOG.md 与 更新说明_v<版本>.txt 齐全
 3. python scripts/check_env.py 返回 0
 4. 新开对话第 0 步先问「单语版还是译文验收版」；译文版再问「中文是翻译稿还是英文是翻译稿」；
    随后出设计属性台账初稿
@@ -27,13 +26,22 @@ supersedes: manual-review-checker v1.8 (2026-11-12)
 11. 安装方向用户**原样粘贴**了 `更新说明_v<版本>.txt` 正文（未改写、未缩写、未只挑几条），并指向 CHANGELOG.md
 12. 报告页脚印出「审校工具 manual-review-checker vX.Y（日期）」；第 0 步先自检版本，
     工作目录出现 `.mrc-last-version` 后，同版本再跑不再重复提示
+13. 文字差错类中错别字／多字漏字／用词错误／病句条目定为中等；标点、格式、空格类仍为轻微
+14. 目视复核所得条目均带 flag=疑似，issue 含「请人工确认」，级别未被降档
+15. 跨页手册（每 PDF 页 2 印刷页）直跑 scan.py：摘要打印跨页拆页提示，offset 与正文页码正确、目录偏差 0；
+    render.py 按印刷页码渲染到正确页；--spread off 可回到不拆页行为
+16. tables.py 在含空单元格/占位的表上能报出行名、列名与页码；单格警示框与目录表不报
 
 sha256 前 16 位（校验除 VERSION 外的全部文件）:
   .gitignore                               3c546bed4ca4d0eb
-  CHANGELOG.md                             ca5a5463e59e6362
+  CHANGELOG.md                             5e31bebba1135758
   INSTALL-FOR-AGENT.md                     68806df50068bdbb
   README.md                                ac43e6326d6193da
-  SKILL.md                                 0f0a23309e037102
+  SKILL.md                                 366a0efd8719dea1
+  安装与使用说明.md                               28f8003e1916e9eb
+  更新说明_v1.11.txt                           137f1708e815a811
+  更新说明_v1.12.txt                           7317dba76ddd38c3
+  更新说明_v1.9.txt                            9f1c9e30d38c10dc
   assets/design-attributes.example.json    bb8b412ddb935b6f
   assets/do-not-translate.json             9167560174111757
   assets/report-data.example.json          2aeacac7966fee61
@@ -44,12 +52,11 @@ sha256 前 16 位（校验除 VERSION 外的全部文件）:
   references/checklist.md                  0e7db1296f156fac
   references/defect-patterns.md            be16d0c749104a03
   references/language-quality.md           5ede00ea671390fa
-  scripts/_common.py                       409ed88a502cf9b8
+  scripts/_common.py                       f1e88c3984a4621c
   scripts/build.py                         73a0be6631984d2b
   scripts/check_env.py                     7dcf6d64828b6b96
-  scripts/render.py                        84b87bf532f9ae72
-  scripts/scan.py                          4181b77eacbad1e7
-  scripts/termdrift.py                     b8a0c28e67d7cdf1
-  scripts/validate.py                      d891808af26c5418
-  安装与使用说明.md                               28f8003e1916e9eb
-  更新说明_v1.9.txt                            9f1c9e30d38c10dc
+  scripts/render.py                        8a3c79f0c813a947
+  scripts/scan.py                          9435e78e744b0c97
+  scripts/tables.py                        458a104efd3bdc4b
+  scripts/termdrift.py                     c39d2e5b95ae3e4c
+  scripts/validate.py                      d335781bf2b46735

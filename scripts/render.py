@@ -22,7 +22,7 @@ except ImportError:
     import fitz as pymupdf
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _common import guess_offset, load_pages
+from _common import guess_offset, load_pages, open_pages_doc, spread_note
 
 
 def parse_pages(s):
@@ -46,9 +46,14 @@ def main():
     ap.add_argument('-o', '--outdir', default='pages')
     ap.add_argument('--dpi', type=int, default=130)
     ap.add_argument('--offset', type=int, default=None)
+    ap.add_argument('--spread', choices=['auto', 'on', 'off'], default='auto',
+                    help='跨页版式处理：auto 自动判定（默认）/ on 强制按左右半页拆 / off 不拆')
     args = ap.parse_args()
 
-    doc = pymupdf.open(args.pdf)
+    doc, docinfo = open_pages_doc(args.pdf, spread=args.spread)
+    note = spread_note(docinfo)
+    if note:
+        print(note)
     if args.offset is not None:
         offset = args.offset
     else:

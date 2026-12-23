@@ -48,7 +48,7 @@ except ImportError:  # 兼容旧版
     import fitz as pymupdf
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _common import guess_offset, load_pages
+from _common import guess_offset, load_pages, open_pages_doc
 
 CJK = re.compile(r'[\u4e00-\u9fff]')
 CJK_RUN = re.compile(r'[\u4e00-\u9fff]{2,}')
@@ -531,7 +531,8 @@ def main():
         if not os.path.exists(p):
             sys.exit('文件不存在: %s' % p)
 
-    sdoc, tdoc = pymupdf.open(args.source), pymupdf.open(args.target)
+    sdoc, _sinfo = open_pages_doc(args.source)
+    tdoc, _tinfo = open_pages_doc(args.target)
     spages, tpages = load_pages(sdoc), load_pages(tdoc)
     sraw, traw = load_raw(sdoc), load_raw(tdoc)
     soff, _ = guess_offset(sraw)

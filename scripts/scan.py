@@ -35,7 +35,7 @@ except ImportError:  # 兼容旧版
     import fitz as pymupdf
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _common import guess_offset, load_pages
+from _common import guess_offset, load_pages, open_pages_doc, spread_note
 
 
 TAG = '【翻译版】'
@@ -85,12 +85,16 @@ def check_toc(doc, pages, offset, window=TOC_WINDOW):
         key = norm(title)
         if len(key) < 3:
             continue
-        lo = max(start, pdf_page - 1 - window)
-        hi = min(len(normed), pdf_page + window)
+        # 由书签目标页向两侧由近及远找标题：标题词常在部件图/正文提前出现，
+        # 从窗口左端顺序扫会把那些提及页误判成「实际页」。
+        order = []
+        for d in range(0, window + 1):
+            cands = (pdf_page - 1,) if d == 0 else (pdf_page - 1 - d, pdf_page - 1 + d)
+            for c in cands:
+                if start <= c < len(normed) and c not in toc_pages:
+                    order.append(c)
         actual = None
-        for i in range(lo, hi):
-            if i in toc_pages:
-                continue
+        for i in order:
             if key in normed[i]:
                 actual = i + 1
                 break
@@ -558,12 +562,15 @@ def main():
                          '给了即启用译文版附加扫描与数值单位逐项比对')
     ap.add_argument('--policy', choices=['verbatim', 'localize'], default='verbatim',
                     help='单位口径：verbatim=数值与单位须与源文一致（默认）；localize=按目标市场换算')
+    ap.add_argument('--spread', choices=['auto', 'on', 'off'], default='auto',
+                    help='跨页版式处理：auto=按页宽/页高自动判定（默认），on=强制按左右半页拆页，'
+                         'off=不拆页。检测到跨页时每 PDF 页含 2 个印刷页，不拆页会让页码偏移与目录校验失真')
     args = ap.parse_args()
 
     global TAG
     TAG = '【单语版】' if getattr(args, 'direction', '') == 'mono' else '【翻译版】'
 
-    doc = pymupdf.open(args.pdf)
+    doc, docinfo = open_pages_doc(args.pdf, spread=args.spread)
     pages = load_pages(doc)
     total = doc.page_count
     offset, votes = guess_offset(pages)
@@ -610,7 +617,7 @@ def main():
             if not os.path.exists(args.source):
                 print('警告：源文 %s 不存在，跳过数值与单位比对。' % args.source)
             else:
-                sdoc = pymupdf.open(args.source)
+                sdoc, sinfo = open_pages_doc(args.source, spread=args.spread)
                 try:
                     spages = load_pages(sdoc)
                     soff, _ = guess_offset(spages)
@@ -618,6 +625,7 @@ def main():
                                        extract_units(pages, offset), args.policy)
                     uc['source_file'] = os.path.abspath(args.source)
                     uc['source_offset'] = soff
+                    uc['source_spread'] = sinfo.get('spread', False)
                     en_extra['unit_check'] = uc
                 finally:
                     sdoc.close()
@@ -628,6 +636,8 @@ def main():
     data = {
         'file': os.path.abspath(args.pdf),
         'pages_pdf': total,
+        'spread': docinfo.get('spread', False),
+        'pages_pdf_source': docinfo.get('source_pages', total),
         'offset': offset,
         'offset_votes': votes,
         'printed_range': '1-%d' % body_pages,
@@ -649,6 +659,9 @@ def main():
 
     # ---- 摘要 ----
     print('文件: %s' % os.path.basename(args.pdf))
+    note = spread_note(docinfo)
+    if note:
+        print(note)
     print('PDF 页数: %d | 印刷页码偏移: %d（%d 页投票）| 正文页码: 1-%d'
           % (total, offset, votes, body_pages))
     print('目录偏差: %d 条' % len(toc_bad))
